@@ -37,6 +37,8 @@ const BANNED = [
 
 const FORECAST = /\bforecast\b/gi;
 const DISCLAIMER = /not\s+a\s+forecast/i;
+const SIM_DISCLOSURE =
+  /Screening simulation only\.\s*No flow routing or hydraulics\.\s*Not a forecast\.\s*Not valid for warnings\./i;
 
 function parseArgs(argv) {
   const options = {
@@ -187,9 +189,11 @@ function scan({ data, dist }) {
     scanText(fs.readFileSync(file, 'utf8'), file, data, violations);
   }
   let disclaimerVisible = false;
+  let simulatorDisclosureVisible = false;
   for (const file of walkTextFiles(dist)) {
     const text = fs.readFileSync(file, 'utf8');
     if (DISCLAIMER.test(text)) disclaimerVisible = true;
+    if (SIM_DISCLOSURE.test(text)) simulatorDisclosureVisible = true;
     scanText(text, file, dist, violations);
   }
   if (!disclaimerVisible) {
@@ -199,6 +203,15 @@ function scan({ data, dist }) {
       column: 0,
       rule: 'required disclaimer',
       context: 'built output does not contain "NOT A FORECAST"',
+    });
+  }
+  if (!simulatorDisclosureVisible) {
+    violations.push({
+      file: path.relative(dist, path.join(dist, 'index.html')),
+      line: 0,
+      column: 0,
+      rule: 'required simulator disclosure',
+      context: 'built output does not contain the screening-simulation disclosure',
     });
   }
   return { violations, error: null };
@@ -230,6 +243,7 @@ function runClean(options) {
   }
   console.log('  banned fields/claims: 0');
   console.log('  required "NOT A FORECAST" present in built output');
+  console.log('  required screening-simulation disclosure present in built output');
   console.log('check-honesty: PASS');
   return 0;
 }
@@ -274,7 +288,9 @@ function runSelfTest(options) {
     fs.mkdirSync(dist, { recursive: true });
     fs.writeFileSync(
       path.join(dist, 'index.html'),
-      '<!doctype html><title>gate fixture</title><p>NOT A FORECAST</p>\n',
+      '<!doctype html><title>gate fixture</title><p>NOT A FORECAST</p>' +
+        '<p>Screening simulation only. No flow routing or hydraulics. Not a forecast. ' +
+        'Not valid for warnings.</p>\n',
       'utf8',
     );
 

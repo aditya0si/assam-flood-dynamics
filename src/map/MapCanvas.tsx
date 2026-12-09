@@ -45,6 +45,8 @@ import { LAYER_IDS } from './layerRegistry';
 import { createTileHealthTracker, type TileHealthTracker } from './tileHealth';
 import { tileHealthCopy } from './tileHealthState';
 import { depthPresentationColor } from './depthPalette';
+import { SimulatorPanel } from '../sim/SimulatorPanel';
+import simStyles from '../sim/sim.module.css';
 import styles from './map.module.css';
 
 interface MapCanvasProps {
@@ -109,6 +111,9 @@ function buildHotspotPopup(
 export function MapCanvas({ dataset }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const simulatorOpenRef = useRef(false);
+  const [simulatorOpen, setSimulatorOpen] = useState(false);
+  const [simulatorMap, setSimulatorMap] = useState<MapLibreMap | null>(null);
   const floodRef = useRef<FloodController | null>(null);
   const visibleFrameRef = useRef('');
   const readyRef = useRef(false);
@@ -233,6 +238,15 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
       get districtTop() {
         return topDistrictProbe;
       },
+      get simulatorOpen(): boolean {
+        return simulatorOpenRef.current;
+      },
+      get simWetLayer(): boolean {
+        return Boolean(mapRef.current?.getLayer('baanh-sim-wet-layer'));
+      },
+      get simWetSource(): boolean {
+        return Boolean(mapRef.current?.getSource('baanh-sim-wet'));
+      },
       get camera() {
         const current = mapRef.current;
         if (!current) return null;
@@ -279,6 +293,7 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
     }
 
     mapRef.current = map;
+    setSimulatorMap(map);
     // B8: one increment per painted map frame. The E2E settle helper waits for
     // this counter to advance; it never waits on tile load state.
     const onRender = () => {
@@ -380,6 +395,7 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
 
     let hotspotPopup: Popup | null = null;
     const onHotspotClick = (event: MapMouseEvent & { features?: maplibregl.MapGeoJSONFeature[] }) => {
+      if (simulatorOpenRef.current) return;
       const feature = event.features?.[0];
       if (!feature) return;
       const hotspot = feature.properties as unknown as HotspotProperties;
@@ -523,6 +539,9 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
       map.off('error', onMapError);
       hotspotPopup?.remove();
       for (const marker of labelMarkers) marker.remove();
+      simulatorOpenRef.current = false;
+      setSimulatorOpen(false);
+      setSimulatorMap(null);
       map.remove();
       mapRef.current = null;
       if (window.__baanh) Reflect.deleteProperty(window, '__baanh');
@@ -559,6 +578,21 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
           data-tile-health={healthLevel}
         />
       )}
+
+      <button
+        type="button"
+        className={simStyles.toggle}
+        aria-pressed={simulatorOpen}
+        onClick={() => {
+          const next = !simulatorOpenRef.current;
+          simulatorOpenRef.current = next;
+          setSimulatorOpen(next);
+        }}
+      >
+        Simulator
+      </button>
+
+      {simulatorOpen && simulatorMap ? <SimulatorPanel map={simulatorMap} /> : null}
 
       <details className={styles.legend} aria-label="Scenario flood depth classes" data-map-legend="true">
         <summary className={styles.legendToggle}>

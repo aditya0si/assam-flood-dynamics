@@ -20,3 +20,7 @@ playwright-report/
 dist-test/
 .chrome-*/
 test-results/
+
+# orchestrator scratch
+pytest-of-*
+.team/
