@@ -176,3 +176,129 @@ Boundaries: geoBoundaries (ODbL 1.0 / CC BY 2.5 IN as recorded in provenance). R
 OpenStreetMap contributors (ODbL 1.0). Elevation: AWS Terrarium / Mapzen. Imagery, when enabled:
 Esri, Maxar, Earthstar Geographics (basemap only, not an event observation). Full terms and
 source links are in `public/data/provenance.json` and `data/manifest.json`.
+
+## Corridor Lab
+
+Open **Corridor Lab** on the map. Hover to preview a reach and click, tap, or use the district-grouped picker to select it. Set storm conditions on one reach or several, then play or scrub a shared clock. **Follow downstream** traces the path used by the model. The original scenario explorer and stage-only Simulator are still available.
+
+The lab covers the full **committed channel graph**, not every river or upstream catchment. Its routing, storm response and overflow threshold are illustrative and uncalibrated. See [model and coverage details](docs/CORRIDOR-LAB.md).
+
+## Simulator (v2)
+
+The **Simulator** toggle opens an origin-dependent screening view on top of the unchanged v1
+scenario. V1 remains the default view: the simulator does not alter the timeline, the committed
+flood frames, or any v1 click behaviour until it is opened. Opening the panel takes over map
+clicks for origin placement; closing or resetting it removes the marker and the wet overlay and
+returns clicks to v1.
+
+**Screening simulation only. No flow routing or hydraulics. Not a forecast. Not valid for
+warnings.** The simulator is a static terrain screen. It does not route flow, model travel time,
+or issue warnings, and exposure is an estimate of residents, not a count of people present.
+
+### Controls and output
+
+- Pick an origin by clicking the map. The origin snaps to the nearest channel-graph node by
+  spherical unit-vector dot product (exact ties choose the lowest node ID), and the marker shows
+  its bed elevation to 0.1 m.
+- Modes, in order: **Rain**, **Breach**, **Release**, **Backwater**. Defaults are Rain, 2.0 m and
+  50 km. Stage runs 0.5–8.0 m in 0.1 m steps; reach runs 5–300 km in 1 km steps and is disabled
+  outside Release and Backwater, preserving its value when modes change.
+- Readouts: flooded area to four decimals in km², exposed residents as an integer, deepest wet
+  cell to two decimals in metres, and nodes affected as the distinct graph bindings of wet cells
+  from the same mask.
+- **Reset** removes the origin, marker, overlay and results and restores the defaults.
+
+### Stage rules
+
+Let `S` be the stage slider in metres. For each node the kernel applies:
+
+| Mode | Node stage |
+|---|---|
+| Rain | `S` at every node |
+| Breach | `S · exp(−d / 8000)` when connected, otherwise `0` |
+| Release | `S · exp(−d_downstream / reach_m)` when reachable, otherwise `0` |
+| Backwater | `S` when `d ≤ reach_m`, otherwise `0` |
+
+Here `d` is graph distance in metres, the breach attenuation constant is fixed at **8,000 m**, and
+release uses the selected **5–300 km** reach as its attenuation length. Breach and Backwater use
+undirected graph adjacency; Release follows only downstream-directed edges and never leaks
+upstream. Rain ignores the origin and reach entirely; the origin is still required but has no
+effect on the result.
+
+A coarse cell is **fractionally** wet. Each block stores how much of it lies below six fixed
+depths — 1, 2, 3, 4, 6 and 10 m — as an integer percentage of its valid 90 m samples. The kernel
+interpolates those six anchors to a wet fraction at any stage, and the cell's contribution to
+flooded area is that fraction × `0.9801 km²`. The on-screen mask paints any cell with a nonzero
+fraction, so the mask, the node count and the area all describe the same cells — a mask that used a
+50% cut-off would show "0 wet cells" while reporting a positive area at low stages, which is the
+kind of contradiction this build shipped once and now gates against. Depth comes from inverting the same table at the 2% level, so a
+block reports the depth over its deepest inundated 2%. Note that this quantity approaches the stage
+by construction — the deepest water in any block that touches a channel is the channel bed — so
+**area, not depth, is the informative readout**; depth exists to make "flooded but 0 m deep"
+impossible, which is a statistic-choice bug this build actually shipped once.
+
+That distinction is not cosmetic. Counting a block as all-wet or all-dry by its median produced
+errors between −20% and +40% against the native raster, depending on stage, because blocks
+straddling the contour lose up to half their true area. The stored fraction removes almost all of
+it:
+
+| Stage | Native 90 m | Median (rejected) | CDF table (shipped) |
+|---:|---:|---:|---:|
+| 2 m | 9,532.4 km² | 5,749.3 (−39.7%) | 9,564.2 (**+0.33%**) |
+| 3 m | 13,051.6 km² | 8,680.7 (−33.5%) | 13,088.8 (**+0.29%**) |
+| 4 m | 19,012.5 km² | 15,200.4 (−20.1%) | 19,054.3 (**+0.22%**) |
+| 5 m | 25,729.4 km² | 24,872.0 (−3.3%) | 25,660.1 (**+0.27%**) |
+| 6 m | 32,211.1 km² | 33,657.6 (+4.5%) | 32,265.9 (**+0.17%**) |
+
+### Grid, exposure and provenance
+
+The simulator uses a **990 m** grid (679×475 coarse cells), not a nominal 1,000 m cell. Each coarse
+cell aggregates its 11×11 block of the native 90 m samples; a block needs at least 30 valid samples
+to be usable, otherwise it is HAND-nodata in every grid. The coarsening limitation still matters:
+channels and depressions smaller than a cell are not resolved, and the six-anchor table is a
+piecewise-linear approximation of each block's depth distribution. Exposure stores residents per
+cell from WorldPop counts, so it is an estimate of residents crossed with the synthetic wet mask,
+not a count of people present.
+
+`public/data/sim/` contains ten published assets: `meta.json`, `graph.json`, `node_id.bin`,
+`exposure.bin` and the six `cdf_<depth>.bin` tables. The loader fetches `meta.json`
+first, then verifies each asset's byte length and SHA-256 (Web Crypto) before decoding, and reads
+the thresholds from `meta.json` rather than hardcoding them. Provenance and per-asset digests are
+recorded in `meta.json`. Regenerate with:
+
+```bash
+python -m pipeline.export_sim
+```
+
+All ten files together are capped at 8,000,000 bytes; the current export is 6,919,230 bytes.
+The budget script counts every file in `sim/` and cross-checks them against `meta.json`, so a new
+asset cannot silently escape the cap. The compact JSON format, row-major
+little-endian buffers, measured display lookup and fixed kernel make repeated runs with the same
+parameters deterministic. No runtime network request is added: the overlay is built locally as an
+RGBA PNG in MapLibre image source `baanh-sim-wet` / raster layer `baanh-sim-wet-layer`.
+
+### Verification
+
+```bash
+npx tsc -p tsconfig.json --noEmit
+npm run build
+npm run verify:m0
+npx playwright test --config=playwright.sim.config.ts
+node scripts/check-budget.mjs
+node scripts/check-honesty.mjs && node scripts/check-honesty.mjs --self-test
+```
+
+The simulator browser gate runs against the production preview with external tile hosts blocked.
+Three tolerances hold the model honest: the 990 m CDF area must match the native 90 m count within
+**8%** at five stages (measured: 0.17–0.33%), the TypeScript kernel's rain-mode area must match the
+Python exporter's computation within **0.5%** (a cross-language drift guard, currently agreeing to
+five significant figures), and the like-for-like v1 comparison reports its decomposition rather
+than claiming an unachievable 2% — the coarse side counts fractional area while v1 counts whole
+90 m cells, which is a difference in aggregation, not in hydrology. Measured after applying the
+same domain and the same component filter to both: 35,294.8 vs 37,974.2 km², 7.59% apart.
+
+### Migration note
+
+No v1 behaviour changed. The simulator adds `src/sim/` modules and one toggle in the existing map
+owner. V1 is the initial view, its controls and committed frames are untouched, and v1 map clicks
+behave exactly as before while the simulator is closed.

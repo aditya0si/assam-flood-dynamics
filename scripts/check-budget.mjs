@@ -15,7 +15,10 @@ const CAPS = {
   animation: 4.0 * MiB,
   optional: 3.0 * MiB,
   total: 9.0 * MiB,
+  sim: 8_000_000, // v2 simulator: the five assets together, in bytes
 };
+
+const SIM_DIR = path.join(DATA, 'sim');
 
 const failures = [];
 
@@ -65,13 +68,60 @@ let total = 0;
 const walk = (dir) => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const absolute = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(absolute);
-    else total += fs.statSync(absolute).size;
+    if (entry.isDirectory()) {
+      // Simulation assets have their own 8,000,000-byte cap below and are not
+      // counted twice in the unchanged v1 total ceiling.
+      if (path.resolve(absolute) === path.resolve(SIM_DIR)) continue;
+      walk(absolute);
+    } else {
+      total += fs.statSync(absolute).size;
+    }
   }
 };
 walk(DATA);
-console.log(`  public/data total: ${format(total)} / ${format(CAPS.total)}`);
+console.log(`  public/data total (v1): ${format(total)} / ${format(CAPS.total)}`);
 assert(total <= CAPS.total, `public/data total ${format(total)} exceeds ${format(CAPS.total)}`);
+
+if (fs.existsSync(SIM_DIR)) {
+  // Count every file in sim/ rather than a fixed list, so adding an asset (the CDF
+  // tables) cannot silently escape the cap. Cross-check against meta.json's asset
+  // inventory so a declared asset that was never written also fails.
+  let meta = null;
+  try {
+    meta = JSON.parse(fs.readFileSync(path.join(SIM_DIR, 'meta.json'), 'utf8'));
+  } catch {
+    meta = null;
+  }
+  const declared = meta ? new Set(Object.keys(meta.assets || {})) : null;
+  assert(declared !== null, 'simulation meta.json is missing or unreadable');
+
+  let simTotal = 0;
+  const present = [];
+  for (const entry of fs.readdirSync(SIM_DIR, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    present.push(entry.name);
+    simTotal += fs.statSync(path.join(SIM_DIR, entry.name)).size;
+  }
+  for (const name of declared) {
+    assert(present.includes(name), `simulation asset declared in meta.json is missing: ${name}`);
+  }
+  // Verify digests, not just presence: check-data excludes public/data/sim from the v1
+  // manifest inventory, so without this a corrupted or mismatched asset would pass every
+  // build-time gate and fail only in a user's browser.
+  const { createHash } = await import('node:crypto');
+  for (const [name, record] of Object.entries(meta.assets || {})) {
+    const absolute = path.join(SIM_DIR, name);
+    if (!fs.existsSync(absolute)) continue;
+    const bytes = fs.readFileSync(absolute);
+    assert(bytes.length === record.bytes, `simulation asset ${name} is ${bytes.length} bytes, meta.json says ${record.bytes}`);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    assert(digest === record.sha256, `simulation asset ${name} sha256 ${digest.slice(0, 12)}… does not match meta.json`);
+  }
+  console.log(`  simulation assets: ${simTotal} bytes / ${CAPS.sim} bytes (${present.length} files)`);
+  assert(simTotal <= CAPS.sim, `simulation assets ${simTotal} bytes exceed ${CAPS.sim} bytes`);
+} else {
+  console.log('  simulation assets: absent (v1 budget unchanged)');
+}
 
 let largestFrame = 0;
 for (const frame of frameIndex.steps) {
@@ -107,4 +157,4 @@ if (failures.length > 0) {
   console.error(`check-budget: FAIL (${failures.length} cap violation(s))`);
   process.exit(1);
 }
-console.log(`check-budget: PASS (total ${format(total)}, animation ${format(animation)}, max frame ${format(largestFrame)})`);
+console.log(`check-budget: PASS (v1 total ${format(total)}, animation ${format(animation)}, max frame ${format(largestFrame)})`);

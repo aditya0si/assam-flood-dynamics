@@ -23,6 +23,7 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'public', 'data');
+const SIM_DATA = path.join(DATA, 'sim');
 const FAILURES = [];
 const CHECKS = [];
 const cache = new Map();
@@ -242,8 +243,12 @@ check('validation report exists, is pass, and carries V-A1..V-A10', () => {
 });
 
 check('manifest integrity: every committed file listed once, size and sha256 match', () => {
+  // v2 simulation assets have their own metadata and SHA-256 checks in
+  // meta.json plus the dedicated budget/loader gates; they are not part of the
+  // v1 manifest inventory.
   const actual = walkFiles(DATA)
     .filter((file) => path.basename(file) !== 'manifest.json')
+    .filter((file) => !file.startsWith(`${SIM_DATA}${path.sep}`))
     .map((file) => `data/${path.relative(DATA, file).replaceAll('\\', '/')}`);
   const listed = manifest.files.map((entry) => entry.path);
   assert(manifest.files.length === listed.length, 'duplicate manifest entry names');

@@ -4,6 +4,8 @@ import { APP_BASE_PATH } from './basePath';
 export type TileSourceStatus = 'loading' | 'live' | 'degraded' | 'offline';
 
 export interface Probe {
+  corridorWet: boolean;
+  corridorHoverPoint(): { x: number; y: number } | null;
   step: number;
   stepCount: number;
   stepLabel: string;

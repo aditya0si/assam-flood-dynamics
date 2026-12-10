@@ -12,7 +12,7 @@
     "build:sandbox": "tsc -p tsconfig.json --noEmit && node scripts/vite-run.mjs build",
     "preview:sandbox": "node scripts/vite-run.mjs preview",
     "test": "npm run test:unit",
-    "test:unit": "tsc -p tsconfig.test.json --noEmit && node --test --test-isolation=none src/state/timelineStore.test.ts src/map/tileHealth.test.ts",
+    "test:unit": "tsc -p tsconfig.test.json --noEmit && node --test --test-isolation=none src/state/timelineStore.test.ts src/map/tileHealth.test.ts src/sim/corridors.test.ts",
     "test:e2e": "playwright test tests/e2e/m0.spec.ts tests/e2e/fallback.spec.ts",
     "verify:m0": "npm run build && node scripts/check-data.mjs && node scripts/check-budget.mjs && node scripts/check-honesty.mjs && node scripts/check-honesty.mjs --self-test && npm run test:unit && playwright test tests/e2e/m0.spec.ts tests/e2e/fallback.spec.ts",
     "verify:m0:sandbox": "npm run build:sandbox && node scripts/check-data.mjs && node scripts/check-budget.mjs && node scripts/check-honesty.mjs && node scripts/check-honesty.mjs --self-test && npm run test:unit && playwright test tests/e2e/m0.spec.ts tests/e2e/fallback.spec.ts"
