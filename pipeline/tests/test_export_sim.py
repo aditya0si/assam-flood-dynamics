@@ -310,6 +310,12 @@ def v1_rain_area_km2(root: Path, stage_m: float) -> float:
     return _row_area(areas, wet)
 
 
+def require_native_rasters(*names: str) -> None:
+    missing = [name for name in names if not (REPO / "pipeline/work" / name).is_file()]
+    if missing:
+        pytest.skip("Native-resolution audit requires generated pipeline/work rasters: " + ", ".join(missing))
+
+
 def test_v1_core_filter_decomposition():
     """Like-for-like domain/filter diagnostics at S=8 m, not an assertion that
     a 990 m majority-wet CDF block represents the v1 90 m wet mask to 2%.
@@ -323,6 +329,7 @@ def test_v1_core_filter_decomposition():
     """
     from baanh_pipeline.geo import row_cell_areas_km2
     from baanh_pipeline.inundation import _component_area_filter, _row_area
+    require_native_rasters("hand-90m.tif", "aoi-v2-core-90m.tif", "channel-distance-90m.tif")
     work = REPO / "pipeline/work"
     with rasterio.open(work / "hand-90m.tif") as ds:
         fine = ds.read(1)
@@ -355,6 +362,7 @@ def test_v1_core_filter_decomposition():
 
 def test_resolution_rain_90m_vs_990m():
     """Compare native strict HAND wet area to the exported CDF interpolation."""
+    require_native_rasters("hand-90m.tif")
     with rasterio.open(REPO / "pipeline/work/hand-90m.tif") as ds:
         native = ds.read(1, masked=True)
     valid_native = ~np.ma.getmaskarray(native)

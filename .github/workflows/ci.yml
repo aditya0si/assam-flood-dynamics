@@ -80,6 +80,5 @@ jobs:
           python -m pip install -e pipeline
 
       - name: Run pipeline unit tests
-        working-directory: pipeline
-        run: python -m pytest tests -q
+        run: python -m pytest pipeline/tests -q -rs
 
