@@ -1,6 +1,6 @@
-# Baanh — Assam flood-dynamics scenario explorer
+# Flood Analyser — Assam flood-dynamics scenario explorer
 
-**This is not a forecast.** Baanh is a static, explanatory scenario explorer for how a
+**This is not a forecast.** Flood Analyser is a static, explanatory scenario explorer for how a
 terrain-derived flood develops across Assam. It reads committed JSON and PNG data from
 `public/data/` and renders a synthetic monsoon scenario. It is not an operational warning
 service, a record of a real event, or a prediction of what will happen.

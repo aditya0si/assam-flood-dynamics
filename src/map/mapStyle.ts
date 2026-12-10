@@ -215,7 +215,7 @@ export function buildMapStyle(dataset: Dataset): StyleSpecification {
 
   return {
     version: 8,
-    name: 'Baanh scenario terrain',
+    name: 'Flood Analyser scenario terrain',
     sources: {
       [TERRAIN_SOURCE_ID]: {
         type: 'raster-dem',
