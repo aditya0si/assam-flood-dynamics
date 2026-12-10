@@ -36,6 +36,8 @@ interface BaanhTileSourcesProbe {
 }
 
 interface BaanhProbe {
+  readonly corridorWet: boolean;
+  corridorHoverPoint(): { x: number; y: number } | null;
   readonly step: number;
   readonly frameFile: string;
   readonly isPlaying: boolean;

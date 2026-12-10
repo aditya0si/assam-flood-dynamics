@@ -7,6 +7,7 @@ import styles from './shell.module.css';
 
 interface TopBarProps {
   dataset: Dataset | null;
+  corridorMode: boolean;
 }
 
 function FloodMark() {
@@ -31,7 +32,7 @@ function FloodMark() {
   );
 }
 
-export function TopBar({ dataset }: TopBarProps) {
+export function TopBar({ dataset, corridorMode }: TopBarProps) {
   const step = useTimelineStore((state) => state.step);
   const stepCount = useTimelineStore((state) => state.stepCount);
   const current = dataset?.summary.steps[step];
@@ -48,9 +49,9 @@ export function TopBar({ dataset }: TopBarProps) {
       </div>
 
       <div className={styles.scenarioTitle}>
-        <span className={styles.scenarioKicker}>Composite monsoon scenario</span>
+        <span className={styles.scenarioKicker}>{corridorMode ? 'Interactive flood model' : 'Composite monsoon scenario'}</span>
         <span className={styles.scenarioName}>
-          {dataset?.scenario.name ?? 'HAND-threshold terrain scenario'}
+          {corridorMode ? 'Corridor Lab' : (dataset?.scenario.name ?? 'HAND-threshold terrain scenario')}
         </span>
       </div>
 
@@ -68,7 +69,7 @@ export function TopBar({ dataset }: TopBarProps) {
       </div>
 
       <div className={styles.stepReadout} aria-live="off">
-        {dataset && current ? (
+        {corridorMode ? <span className={styles.stepPosition}>Theoretical scenarios</span> : dataset && current ? (
           <>
             <span className={styles.stepCode}>{formatStepCode(step)}</span>
             <span className={styles.stepLabel}>{current.step_label}</span>

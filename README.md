@@ -177,6 +177,12 @@ OpenStreetMap contributors (ODbL 1.0). Elevation: AWS Terrarium / Mapzen. Imager
 Esri, Maxar, Earthstar Geographics (basemap only, not an event observation). Full terms and
 source links are in `public/data/provenance.json` and `data/manifest.json`.
 
+## Corridor Lab
+
+Open **Corridor Lab** on the map. Hover to preview a reach and click, tap, or use the district-grouped picker to select it. Set storm conditions on one reach or several, then play or scrub a shared clock. **Follow downstream** traces the path used by the model. The original scenario explorer and stage-only Simulator are still available.
+
+The lab covers the full **committed channel graph**, not every river or upstream catchment. Its routing, storm response and overflow threshold are illustrative and uncalibrated. See [model and coverage details](docs/CORRIDOR-LAB.md).
+
 ## Simulator (v2)
 
 The **Simulator** toggle opens an origin-dependent screening view on top of the unchanged v1

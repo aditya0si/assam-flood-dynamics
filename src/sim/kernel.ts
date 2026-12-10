@@ -303,11 +303,14 @@ function computeStages(
 export function simulate(params: SimParams): SimResult {
   validateParams(params);
   const { data, originId, mode, stageM, reachM } = params;
+  const stages = computeStages(data.graph.nodes.length, data.graph, originId, mode, stageM, reachM);
+  return screenStages(data, stages);
+}
+
+export function screenStages(data: SimData, stages: ArrayLike<number>, depthDecimetres?: Uint8Array): SimResult {
   const { width, height, nodeId, exposure, cdf, cdfThresholdsM, graph } = data;
   const nodeCount = graph.nodes.length;
   const total = width * height;
-
-  const stages = computeStages(nodeCount, graph, originId, mode, stageM, reachM);
 
   const wet = new Uint8Array(total);
   let floodedFraction = 0;
@@ -333,6 +336,7 @@ export function simulate(params: SimParams): SimResult {
     const target = Math.min(DEPTH_FRACTION, fraction / 2);
     const deepestHand = handAtFraction(cdf, cdfThresholdsM, i, target);
     const depth = stage - deepestHand;
+    if (depthDecimetres) depthDecimetres[i] = Math.max(1, Math.min(255, Math.round(depth * 10)));
     if (depth > maxDepthM) maxDepthM = depth;
   }
 

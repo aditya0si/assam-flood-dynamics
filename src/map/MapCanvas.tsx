@@ -30,6 +30,10 @@ import {
   DISTRICT_LABEL_MIN_ZOOM,
   FLOOD_CURRENT_SOURCE_ID,
   FLOOD_OUTGOING_SOURCE_ID,
+  FLOOD_CURRENT_LAYER_ID,
+  FLOOD_OUTGOING_LAYER_ID,
+  RISK_ZONE_FILL_LAYER_ID,
+  RISK_ZONE_LINE_LAYER_ID,
   HERO_ZOOM,
   HOME_BEARING,
   HOME_PITCH,
@@ -46,11 +50,21 @@ import { createTileHealthTracker, type TileHealthTracker } from './tileHealth';
 import { tileHealthCopy } from './tileHealthState';
 import { depthPresentationColor } from './depthPalette';
 import { SimulatorPanel } from '../sim/SimulatorPanel';
+import { CorridorLab } from '../sim/CorridorLab';
+import { corridorHoverPoint, corridorWaterIsPainted } from '../sim/corridorMap';
+import corridorStyles from '../sim/corridor.module.css';
 import simStyles from '../sim/sim.module.css';
 import styles from './map.module.css';
 
+function hideLegacyFlood(map: MapLibreMap) {
+  for (const id of [FLOOD_CURRENT_LAYER_ID, FLOOD_OUTGOING_LAYER_ID, RISK_ZONE_FILL_LAYER_ID, RISK_ZONE_LINE_LAYER_ID, HOTSPOTS_LAYER_ID]) {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+  }
+}
+
 interface MapCanvasProps {
   dataset: Dataset;
+  onCorridorMode: (active: boolean) => void;
 }
 
 interface DistrictFeatureProperties {
@@ -108,9 +122,11 @@ function buildHotspotPopup(
   return card;
 }
 
-export function MapCanvas({ dataset }: MapCanvasProps) {
+export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
+  const corridorOpenRef = useRef(false);
+  const [corridorOpen, setCorridorOpen] = useState(false);
   const simulatorOpenRef = useRef(false);
   const [simulatorOpen, setSimulatorOpen] = useState(false);
   const [simulatorMap, setSimulatorMap] = useState<MapLibreMap | null>(null);
@@ -237,6 +253,12 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
       },
       get districtTop() {
         return topDistrictProbe;
+      },
+      get corridorWet(): boolean {
+        return mapRef.current ? corridorWaterIsPainted(mapRef.current) : false;
+      },
+      corridorHoverPoint() {
+        return mapRef.current ? corridorHoverPoint(mapRef.current) : null;
       },
       get simulatorOpen(): boolean {
         return simulatorOpenRef.current;
@@ -395,7 +417,7 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
 
     let hotspotPopup: Popup | null = null;
     const onHotspotClick = (event: MapMouseEvent & { features?: maplibregl.MapGeoJSONFeature[] }) => {
-      if (simulatorOpenRef.current) return;
+      if (simulatorOpenRef.current || corridorOpenRef.current) return;
       const feature = event.features?.[0];
       if (!feature) return;
       const hotspot = feature.properties as unknown as HotspotProperties;
@@ -427,6 +449,7 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
 
     const applyLayers = () => {
       applyLayerPaint(map, useLayerStore.getState());
+      if (corridorOpenRef.current) hideLegacyFlood(map);
       updateLabelVisibility();
       if (!useLayerStore.getState().visible.hotspots) hotspotPopup?.remove();
       floodRef.current?.refreshOpacity();
@@ -548,6 +571,12 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
     };
   }, [dataset]);
 
+  useEffect(() => {
+    if (!simulatorMap?.getLayer(BACKGROUND_LAYER_ID)) return;
+    applyLayerPaint(simulatorMap, useLayerStore.getState());
+    if (corridorOpen) hideLegacyFlood(simulatorMap);
+  }, [simulatorMap, corridorOpen]);
+
   const depthClasses = dataset.frameIndex.classes.filter((entry) => entry.id !== 0);
   const frameWidth = dataset.frameIndex.width;
   const frameHeight = dataset.frameIndex.height;
@@ -556,7 +585,7 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
     healthLevel !== 'live' && !(health.dem === 'loading' && health.imagery === 'loading');
 
   return (
-    <div className={styles.mapWrap}>
+    <div className={styles.mapWrap} data-corridor-mode={corridorOpen ? 'true' : undefined}>
       {webglError ? (
         <div className={styles.webglFallback}>
           <img
@@ -587,14 +616,31 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
           const next = !simulatorOpenRef.current;
           simulatorOpenRef.current = next;
           setSimulatorOpen(next);
+          if (next) {
+            corridorOpenRef.current = false;
+            setCorridorOpen(false);
+            onCorridorMode(false);
+          }
         }}
       >
         Simulator
       </button>
 
+      {!webglError && <button type="button" className={corridorStyles.launch} aria-pressed={corridorOpen} onClick={() => {
+        const next = !corridorOpenRef.current;
+        corridorOpenRef.current = next;
+        setCorridorOpen(next);
+        onCorridorMode(next);
+        if (next) {
+          simulatorOpenRef.current = false;
+          setSimulatorOpen(false);
+          useTimelineStore.getState().pause();
+        }
+      }}>Corridor Lab</button>}
+      {corridorOpen && simulatorMap ? <CorridorLab map={simulatorMap} districts={dataset.districts} /> : null}
       {simulatorOpen && simulatorMap ? <SimulatorPanel map={simulatorMap} /> : null}
 
-      <details className={styles.legend} aria-label="Scenario flood depth classes" data-map-legend="true">
+      {!corridorOpen && <details className={styles.legend} aria-label="Scenario flood depth classes" data-map-legend="true">
         <summary className={styles.legendToggle}>
           <span className={styles.legendHead}>
             <span>Depth · m</span>
@@ -636,7 +682,7 @@ export function MapCanvas({ dataset }: MapCanvasProps) {
           District markers: <strong>#1 · 66.8</strong> = rank · district risk score 0–100; rank
           matches the Risk panel.
         </p>
-      </details>
+      </details>}
 
       {showHealthChip ? (
         <div

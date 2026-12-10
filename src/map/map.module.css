@@ -127,6 +127,12 @@
   letter-spacing: 0.06em;
 }
 
+[data-corridor-mode] .degradedChip { left:auto; right:12px; }
+[data-corridor-mode] .districtLabelScore { display:none; }
+@media (max-width: 600px) {
+  [data-corridor-mode] .degradedChip { top:46px; right:10px; }
+}
+
 .health-bad {
   border-color: rgba(224, 122, 99, 0.55);
   background: rgba(24, 17, 16, 0.9);

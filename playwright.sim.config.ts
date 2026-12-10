@@ -6,7 +6,7 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testMatch: 'sim.spec.ts',
+  testMatch: ['sim.spec.ts', 'corridors.spec.ts'],
   outputDir: './test-results/sim',
   fullyParallel: false,
   workers: 1,

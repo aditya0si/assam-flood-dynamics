@@ -16,6 +16,7 @@ function AppShell() {
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [phase, setPhase] = useState<LoadPhase>('loading');
   const [failure, setFailure] = useState<LoadFailure | null>(null);
+  const [corridorMode, setCorridorMode] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -42,7 +43,7 @@ function AppShell() {
 
   return (
     <div className={styles.app}>
-      <nav className={styles.skipLinks} aria-label="Skip links">
+      {corridorMode ? <nav className={styles.skipLinks} aria-label="Skip links"><a className={styles.skipLink} href="#corridor-controls" onClick={(event) => { event.preventDefault(); document.getElementById('corridor-controls')?.focus(); }}>Skip to corridor controls</a></nav> : <nav className={styles.skipLinks} aria-label="Skip links">
         <a
           className={styles.skipLink}
           href="#scenario-timeline"
@@ -63,9 +64,9 @@ function AppShell() {
         >
           Skip to analysis panels
         </a>
-      </nav>
+      </nav>}
 
-      <TopBar dataset={dataset} />
+      <TopBar dataset={dataset} corridorMode={corridorMode} />
 
       <main className={styles.viewport} id="map-viewport">
         {phase === 'loading' ? (
@@ -99,16 +100,16 @@ function AppShell() {
         {phase === 'ready' && dataset ? (
           <>
             <div className={styles.mapArea}>
-              <MapCanvas dataset={dataset} />
-              <StatusBar />
+              <MapCanvas dataset={dataset} onCorridorMode={setCorridorMode} />
+              {!corridorMode && <StatusBar />}
             </div>
-            <RightRail dataset={dataset} />
+            {!corridorMode && <RightRail dataset={dataset} />}
           </>
         ) : null}
       </main>
 
       <div className={styles.dockSlot}>
-        {phase === 'ready' && dataset ? <TimelineDock dataset={dataset} /> : null}
+        {!corridorMode && phase === 'ready' && dataset ? <TimelineDock dataset={dataset} /> : null}
       </div>
     </div>
   );

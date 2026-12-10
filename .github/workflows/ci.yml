@@ -44,6 +44,9 @@ jobs:
       - name: Run M0 acceptance
         run: npm run verify:m0
 
+      - name: Exercise corridor and stage simulators
+        run: npx playwright test --config=playwright.sim.config.ts
+
       - name: Upload failure artifacts
         if: always()
         uses: actions/upload-artifact@v4
