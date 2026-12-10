@@ -101,7 +101,7 @@ export async function probeValue<K extends keyof Probe>(
 }
 
 export async function openApp(page: Page): Promise<void> {
-  await page.goto(APP_BASE_PATH, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${APP_BASE_PATH}?view=data`, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#scenario-timeline')).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => Boolean(window.__baanh)), { timeout: 30_000 })

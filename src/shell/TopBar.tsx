@@ -8,6 +8,7 @@ import styles from './shell.module.css';
 interface TopBarProps {
   dataset: Dataset | null;
   corridorMode: boolean;
+  simulationHome: boolean;
 }
 
 function FloodMark() {
@@ -32,7 +33,7 @@ function FloodMark() {
   );
 }
 
-export function TopBar({ dataset, corridorMode }: TopBarProps) {
+export function TopBar({ dataset, corridorMode, simulationHome }: TopBarProps) {
   const step = useTimelineStore((state) => state.step);
   const stepCount = useTimelineStore((state) => state.stepCount);
   const current = dataset?.summary.steps[step];
@@ -48,6 +49,7 @@ export function TopBar({ dataset, corridorMode }: TopBarProps) {
         </div>
       </div>
 
+      {simulationHome ? <div className={styles.homeNav}><span>{HONESTY_CHIP}</span><a href="?view=data">Explore data</a></div> : <>
       <div className={styles.scenarioTitle}>
         <span className={styles.scenarioKicker}>{corridorMode ? 'Interactive flood model' : 'Composite monsoon scenario'}</span>
         <span className={styles.scenarioName}>
@@ -82,6 +84,8 @@ export function TopBar({ dataset, corridorMode }: TopBarProps) {
           <span className={styles.stepPosition}>loading data</span>
         )}
       </div>
+    <a className={styles.returnToSimulation} href={import.meta.env.BASE_URL}>Back to simulation</a>
+      </>}
     </header>
   );
 }
