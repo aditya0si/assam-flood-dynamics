@@ -179,7 +179,7 @@ source links are in `public/data/provenance.json` and `data/manifest.json`.
 
 ## Corridor Lab
 
-Open **Corridor Lab** on the map. Hover to preview a reach and click, tap, or use the district-grouped picker to select it. Set storm conditions on one reach or several, then play or scrub a shared clock. **Follow downstream** traces the path used by the model. The original scenario explorer and stage-only Simulator are still available.
+The home page opens in **Corridor Lab**. Start with **Try a monsoon storm**, or hover to preview a reach and click, tap, or use the district-grouped picker to select it. **Explore data** opens the original dashboard. Set storm conditions on one reach or several, then play or scrub a shared clock. **Follow downstream** traces the path used by the model. The original scenario explorer and stage-only Simulator are still available.
 
 The lab covers the full **committed channel graph**, not every river or upstream catchment. Its routing, storm response and overflow threshold are illustrative and uncalibrated. See [model and coverage details](docs/CORRIDOR-LAB.md).
 

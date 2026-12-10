@@ -1,3 +1,12 @@
+.welcome { top:32px; width:min(350px,calc(100% - 70px)); padding:22px; gap:14px; background:#102727; }
+.welcome h2 { margin:0; max-width:12ch; font-size:clamp(25px,3vw,36px); font-weight:650; line-height:1.04; letter-spacing:-.035em; }
+.welcome p { color:#c1d9d4; max-width:31ch; font-size:14px; }
+.welcome .demo { justify-self:start; padding:9px 12px; font-weight:700; background:#a9e4d5; color:#092922; border-color:#a9e4d5; }
+.welcome .demo:hover { background:#dbfff5; }
+.welcome .demo:disabled { opacity:.55; cursor:wait; }
+.homeControls { top:32px; }
+.actions[hidden] { display:none; }
+.more { justify-self:start; }
 .launch { position:absolute; z-index:16; top:12px; left:151px; background:#bfe8da; color:#102b28; border:1px solid #bfe8da; border-radius:5px; padding:5px 10px; font-size:12px; font-weight:700; cursor:pointer; }
 .launch[aria-pressed='true'] { color:#e2fff5; background:#17362f; }
 .panel { position:absolute; z-index:15; top:49px; left:54px; width:min(300px,calc(100% - 70px)); max-height:calc(100% - 77px); overflow:auto; padding:11px 13px; display:grid; gap:8px; color:#ebf6f4; background:#0d211f; border:1px solid #416559; border-radius:7px; box-shadow:0 12px 26px #0006; font-size:12px; color-scheme:dark; }
@@ -33,4 +42,5 @@
 :global(.corridor-hover-popup .maplibregl-popup-tip) { visibility:hidden; }
 @media (max-width:720px) {
   .panel { left:8px; top:auto; bottom:32px; max-height:47%; width:min(300px,calc(100% - 16px)); }
+  .welcome { width:min(350px,calc(100% - 16px)); padding:14px; gap:8px; }
 }

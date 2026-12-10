@@ -16,7 +16,8 @@ function AppShell() {
   const [dataset, setDataset] = useState<Dataset | null>(null);
   const [phase, setPhase] = useState<LoadPhase>('loading');
   const [failure, setFailure] = useState<LoadFailure | null>(null);
-  const [corridorMode, setCorridorMode] = useState(false);
+  const [simulationHome] = useState(() => new URLSearchParams(location.search).get('view') !== 'data');
+  const [corridorMode, setCorridorMode] = useState(simulationHome);
 
   useEffect(() => {
     let alive = true;
@@ -66,7 +67,7 @@ function AppShell() {
         </a>
       </nav>}
 
-      <TopBar dataset={dataset} corridorMode={corridorMode} />
+      <TopBar dataset={dataset} corridorMode={corridorMode} simulationHome={simulationHome} />
 
       <main className={styles.viewport} id="map-viewport">
         {phase === 'loading' ? (
@@ -100,7 +101,7 @@ function AppShell() {
         {phase === 'ready' && dataset ? (
           <>
             <div className={styles.mapArea}>
-              <MapCanvas dataset={dataset} onCorridorMode={setCorridorMode} />
+              <MapCanvas dataset={dataset} onCorridorMode={setCorridorMode} simulationHome={simulationHome} />
               {!corridorMode && <StatusBar />}
             </div>
             {!corridorMode && <RightRail dataset={dataset} />}

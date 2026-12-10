@@ -7,6 +7,13 @@
   overflow: hidden;
 }
 
+.homeNav { margin-left:auto; display:flex; align-items:center; gap:16px; }
+.homeNav span { color:var(--muted); font-size:11px; white-space:nowrap; }
+.homeNav a,.returnToSimulation { color:var(--text); text-decoration:none; border:1px solid var(--line-strong); border-radius:5px; padding:6px 9px; font-size:12px; white-space:nowrap; }
+.homeNav a:hover,.returnToSimulation:hover { border-color:var(--accent); }
+.returnToSimulation { margin-left:auto; }
+@media(max-width:520px) { .homeNav { gap:7px; } .homeNav a,.returnToSimulation { padding:4px; } .homeNav span { font-size:9px; } .topbar:has(.homeNav) { gap:4px; padding-inline:7px; } }
+
 .topbar {
   position: relative;
   z-index: 30;

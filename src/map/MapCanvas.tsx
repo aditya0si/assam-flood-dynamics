@@ -64,6 +64,7 @@ function hideLegacyFlood(map: MapLibreMap) {
 
 interface MapCanvasProps {
   dataset: Dataset;
+  simulationHome: boolean;
   onCorridorMode: (active: boolean) => void;
 }
 
@@ -122,11 +123,11 @@ function buildHotspotPopup(
   return card;
 }
 
-export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
+export function MapCanvas({ dataset, onCorridorMode, simulationHome }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const corridorOpenRef = useRef(false);
-  const [corridorOpen, setCorridorOpen] = useState(false);
+  const corridorOpenRef = useRef(simulationHome);
+  const [corridorOpen, setCorridorOpen] = useState(simulationHome);
   const simulatorOpenRef = useRef(false);
   const [simulatorOpen, setSimulatorOpen] = useState(false);
   const [simulatorMap, setSimulatorMap] = useState<MapLibreMap | null>(null);
@@ -295,10 +296,10 @@ export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
       map = new maplibregl.Map({
         container,
         style: buildMapStyle(dataset),
-        center: heroCenter,
-        zoom: HERO_ZOOM,
-        pitch: HOME_PITCH,
-        bearing: HOME_BEARING,
+        center: simulationHome ? [93, 26.25] : heroCenter,
+        zoom: simulationHome ? MIN_ZOOM : HERO_ZOOM,
+        pitch: simulationHome ? 0 : HOME_PITCH,
+        bearing: simulationHome ? 0 : HOME_BEARING,
         maxBounds: new LngLatBounds([MAX_BOUNDS[0][0], MAX_BOUNDS[0][1]], [MAX_BOUNDS[1][0], MAX_BOUNDS[1][1]]),
         minZoom: MIN_ZOOM,
         maxZoom: MAX_ZOOM,
@@ -448,7 +449,8 @@ export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
     };
 
     const applyLayers = () => {
-      applyLayerPaint(map, useLayerStore.getState());
+      const layers = useLayerStore.getState();
+      applyLayerPaint(map, simulationHome ? { ...layers, baseMode: 'hillshade' } : layers);
       if (corridorOpenRef.current) hideLegacyFlood(map);
       updateLabelVisibility();
       if (!useLayerStore.getState().visible.hotspots) hotspotPopup?.remove();
@@ -493,14 +495,18 @@ export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
       map.off('styledata', startScene);
       map.off('style.load', startScene);
 
-      setTerrain(map, true);
-      updateAriaLabel(useTimelineStore.getState().step);
+      if (!simulationHome) {
+        setTerrain(map, true);
+        updateAriaLabel(useTimelineStore.getState().step);
+      }
 
       applyLayers();
       createDistrictLabels();
       map.on('click', HOTSPOTS_LAYER_ID, onHotspotClick);
       map.on('mouseenter', HOTSPOTS_LAYER_ID, onHotspotEnter);
       map.on('mouseleave', HOTSPOTS_LAYER_ID, onHotspotLeave);
+
+      if (simulationHome) { markReady(); return; }
 
       const controller = createFloodController(map, dataset.frameIndex, {
         onFrameError: () => setFrameError(true),
@@ -569,13 +575,14 @@ export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
       mapRef.current = null;
       if (window.__baanh) Reflect.deleteProperty(window, '__baanh');
     };
-  }, [dataset]);
+  }, [dataset, simulationHome]);
 
   useEffect(() => {
     if (!simulatorMap?.getLayer(BACKGROUND_LAYER_ID)) return;
-    applyLayerPaint(simulatorMap, useLayerStore.getState());
+    const layers = useLayerStore.getState();
+    applyLayerPaint(simulatorMap, simulationHome ? { ...layers, baseMode: 'hillshade' } : layers);
     if (corridorOpen) hideLegacyFlood(simulatorMap);
-  }, [simulatorMap, corridorOpen]);
+  }, [simulatorMap, corridorOpen, simulationHome]);
 
   const depthClasses = dataset.frameIndex.classes.filter((entry) => entry.id !== 0);
   const frameWidth = dataset.frameIndex.width;
@@ -603,12 +610,12 @@ export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
           ref={containerRef}
           className={styles.canvas}
           role="img"
-          aria-label="Oblique terrain map of Assam; scenario flood extent"
+          aria-label={simulationHome ? "Assam terrain and selectable river corridors" : "Oblique terrain map of Assam; scenario flood extent"}
           data-tile-health={healthLevel}
         />
       )}
 
-      <button
+      {!simulationHome && <button
         type="button"
         className={simStyles.toggle}
         aria-pressed={simulatorOpen}
@@ -624,9 +631,9 @@ export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
         }}
       >
         Simulator
-      </button>
+      </button>}
 
-      {!webglError && <button type="button" className={corridorStyles.launch} aria-pressed={corridorOpen} onClick={() => {
+      {!simulationHome && !webglError && <button type="button" className={corridorStyles.launch} aria-pressed={corridorOpen} onClick={() => {
         const next = !corridorOpenRef.current;
         corridorOpenRef.current = next;
         setCorridorOpen(next);
@@ -637,7 +644,7 @@ export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
           useTimelineStore.getState().pause();
         }
       }}>Corridor Lab</button>}
-      {corridorOpen && simulatorMap ? <CorridorLab map={simulatorMap} districts={dataset.districts} /> : null}
+      {corridorOpen && simulatorMap ? <CorridorLab map={simulatorMap} districts={dataset.districts} home={simulationHome} /> : null}
       {simulatorOpen && simulatorMap ? <SimulatorPanel map={simulatorMap} /> : null}
 
       {!corridorOpen && <details className={styles.legend} aria-label="Scenario flood depth classes" data-map-legend="true">
@@ -684,7 +691,7 @@ export function MapCanvas({ dataset, onCorridorMode }: MapCanvasProps) {
         </p>
       </details>}
 
-      {showHealthChip ? (
+      {!simulationHome && showHealthChip ? (
         <div
           className={`${styles.degradedChip} ${styles[`health-${status.tone}`]}`}
           role="status"

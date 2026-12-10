@@ -1,5 +1,29 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, openApp } from './helpers';
+import { APP_BASE_PATH } from './basePath';
+
+test('a fresh visit and a reload open the simulation, with data one click away', async ({ page }) => {
+  await page.route(/elevation-tiles-prod|arcgisonline\.com/, (route) => route.abort());
+  await page.goto(APP_BASE_PATH, { waitUntil: 'domcontentloaded' });
+  const demo = page.getByRole('button', { name: 'Try a monsoon storm' });
+  await expect(demo).toBeEnabled();
+  await expect(page.locator('#analysis-rail, #scenario-timeline')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Simulator', exact: true })).toHaveCount(0);
+  await demo.click();
+  await expect(page.getByRole('button', { name: 'Pause storm' })).toBeVisible();
+  await expect(page.getByLabel('Local rain', { exact: true })).toHaveValue('14');
+  const duration = page.getByRole('slider', { name: 'Storm duration' });
+  await expect(duration).toHaveCount(0);
+  await page.getByRole('button', { name: 'More controls' }).click();
+  await expect(duration).toBeVisible();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(demo).toBeEnabled();
+  await page.getByRole('link', { name: 'Explore data' }).click();
+  await expect(page.locator('#analysis-rail')).toBeVisible();
+  await expect(page.locator('#scenario-timeline')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to simulation' }).click();
+  await expect(demo).toBeEnabled();
+});
 
 test('Corridor Lab selects a real reach by hover and click and animates a storm independently of other settings', async ({ page }, testInfo) => {
   const errors = collectErrors(page);

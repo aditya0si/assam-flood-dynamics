@@ -16,7 +16,9 @@ const RANGE: { key: Exclude<keyof Storm, 'soaked'>; label: string; unit: string;
   { key: 'starting', label: 'Starting river level', unit: 'm', min: 0, max: 1.5, step: 0.05 },
 ];
 
-export function CorridorLab({ map, districts }: { map: MapLibreMap; districts: Dataset['districts'] }) {
+export function CorridorLab({ map, districts, home = false }: { map: MapLibreMap; districts: Dataset['districts']; home?: boolean }) {
+  const [engaged, setEngaged] = useState(!home);
+  const [more, setMore] = useState(false);
   const [loaded, setLoaded] = useState<LoadedSim | null>(null);
   const [failure, setFailure] = useState('');
   const [retry, setRetry] = useState(0);
@@ -70,7 +72,7 @@ export function CorridorLab({ map, districts }: { map: MapLibreMap; districts: D
     const setup = () => {
       if (scene || !map.getLayer('background')) return;
       try {
-        scene = installCorridorMap(map, network, groups.labels, setActive);
+        scene = installCorridorMap(map, network, groups.labels, (id) => { setActive(id); setEngaged(true); });
         layer = createCorridorWater(map, loaded.display);
         controller.current = scene;
         water.current = layer;
@@ -125,6 +127,7 @@ export function CorridorLab({ map, districts }: { map: MapLibreMap; districts: D
   };
   const select = (id: number) => {
     setActive(id);
+    setEngaged(true);
     const corridor = network?.corridors[id];
     if (!corridor || !network) return;
     const bounds = new LngLatBounds();
@@ -145,44 +148,61 @@ export function CorridorLab({ map, districts }: { map: MapLibreMap; districts: D
   const plotMax = levels ? Math.max(BANK_REFERENCE_M * 1.25, ...levels) : 1.25;
   const rate = (n: number) => n.toFixed(1);
 
-  return <section className={styles.panel} id="corridor-controls" tabIndex={-1} aria-label="Corridor controls">
+  const picker = <label className={styles.picker}>River corridor
+    <select aria-label="River corridor" value={engaged ? active : ''} onChange={(e) => select(Number(e.target.value))}>
+      {!engaged && <option value="" disabled>Choose a river reach</option>}
+      {groups?.grouped.map(([region, ids]) => <optgroup key={region} label={region}>{ids.map((id) => <option key={id} value={id}>Reach {id + 1}</option>)}</optgroup>)}
+    </select>
+  </label>;
+  if (!engaged) return <section className={`${styles.panel} ${styles.welcome}`} id="corridor-controls" tabIndex={-1} aria-label="Corridor controls">
+    <h2>How does rain flood Assam?</h2>
+    <p>Pick a river reach and see how rain changes flooding downstream.</p>
+    <button type="button" className={styles.demo} disabled={!mapReady} onClick={() => {
+      const demo = network?.corridors[147]?.id ?? active;
+      select(demo);
+      setSettings(new Map([[demo, MONSOON_STORM]]));
+      setHour(0);
+      setPlaying(true);
+    }}>Try a monsoon storm</button>
+    {mapReady ? picker : !failure && <p role="status">Loading river reaches…</p>}
+    {failure && <p role="alert">{failure} {!loaded && <button type="button" onClick={() => setRetry((n) => n + 1)}>Retry</button>}</p>}
+  </section>;
+
+  return <section className={`${styles.panel} ${home ? styles.homeControls : ''}`} id="corridor-controls" tabIndex={-1} aria-label="Corridor controls">
     <header className={styles.titleRow}><div><strong>River corridors</strong><span>Theoretical simulation</span></div><button type="button" onClick={overview}>Map overview</button></header>
     {failure ? <p role="alert">{failure} {!loaded && <button type="button" onClick={() => setRetry((n) => n + 1)}>Retry</button>}</p> : null}
     {!loaded && !failure ? <p role="status">Loading the river network…</p> : null}
     {groups && selected && scenario && levels ? <>
-      <label className={styles.picker}>River corridor
-        <select aria-label="River corridor" value={active} onChange={(e) => select(Number(e.target.value))}>
-          {groups.grouped.map(([region, ids]) => <optgroup key={region} label={region}>{ids.map((id) => <option key={id} value={id}>Reach {id + 1}</option>)}</optgroup>)}
-        </select>
-      </label>
+      {picker}
       <p className={styles.note}>{resultCaption} · Hover to preview; click or tap to edit.</p>
       <div className={styles.connection}><span>{upstreamCount} feeding {upstreamCount === 1 ? 'reach' : 'reaches'}</span>{selected.downstream !== null ? <button type="button" onClick={() => select(selected.downstream!)}>Follow downstream</button> : <span>Mapped outlet</span>}</div>
-      <div className={styles.actions}>
+      <div className={styles.actions} hidden={home && !more}>
         <button type="button" onClick={() => { update(MONSOON_STORM); setPlaying(false); setHour(0); }}>Heavy monsoon preset</button>
         <button type="button" onClick={() => { setSettings(new Map()); setPlaying(false); setHour(0); }}>Clear all</button>
       </div>
-      <div className={styles.inputs}>{RANGE.map(({ key, label, unit, min, max, step }) =>
+      <div className={styles.inputs}>{RANGE.filter(({ key }) => !home || more || key === 'local' || key === 'upstream').map(({ key, label, unit, min, max, step }) =>
         <label key={key}><span>{label} <output>{key === 'starting' ? storm[key].toFixed(2) : storm[key]} {unit}</output></span>
           <input aria-label={label} type="range" min={min} max={max} step={step} value={storm[key]} onChange={(e) => update({ ...storm, [key]: Number(e.target.value) })} />
         </label>)}</div>
-      <label className={styles.soil}><input type="checkbox" checked={storm.soaked} onChange={(e) => update({ ...storm, soaked: e.target.checked })} /> Ground already soaked</label>
+      {(!home || more) && <label className={styles.soil}><input type="checkbox" checked={storm.soaked} onChange={(e) => update({ ...storm, soaked: e.target.checked })} /> Ground already soaked</label>}
+      {home && <button type="button" className={styles.more} aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Fewer controls' : 'More controls'}</button>}
       <p className={styles.note}>Storm totals: {storm.local * storm.duration} mm local · {storm.upstream * storm.duration} mm extra upstream.</p>
       <div className={styles.transport}>
         <button type="button" onClick={() => { if (hour >= scenario.hours) setHour(0); setPlaying(!playing); }}>{playing ? 'Pause storm' : 'Play storm'}</button>
         <label><span>Hour {hour} / {scenario.hours}</span><input aria-label="Simulation hour" type="range" min={0} max={scenario.hours} value={hour} onChange={(e) => { setPlaying(false); setHour(Number(e.target.value)); }} /></label>
       </div>
-      <svg className={styles.chart} viewBox="0 0 280 52" preserveAspectRatio="none" role="img" aria-label="Modeled river level at the selected outlet over the storm">
+      {(!home || more) && <svg className={styles.chart} viewBox="0 0 280 52" preserveAspectRatio="none" role="img" aria-label="Modeled river level at the selected outlet over the storm">
         <line x1="0" x2="280" y1={50 - BANK_REFERENCE_M / plotMax * 46} y2={50 - BANK_REFERENCE_M / plotMax * 46} stroke="#ffcd80" strokeDasharray="4 4" />
         <polyline points={levels.map((v, t) => `${t / scenario.hours * 280},${50 - v / plotMax * 46}`).join(' ')} fill="none" stroke="#83dccb" strokeWidth="2" />
         <line x1={hour / scenario.hours * 280} x2={hour / scenario.hours * 280} y1="0" y2="52" stroke="#ebf6f4" opacity=".7" />
-      </svg>
+      </svg>}
       <dl className={styles.metrics}>
         <div><dt>Outlet level</dt><dd data-corridor-outlet>{level.toFixed(2)} m</dd></div>
         <div><dt>Inundated area</dt><dd><span data-corridor-area>{rate(frame?.result.floodedKm2 ?? 0)}</span> km²</dd></div>
         <div><dt>Max. modeled depth</dt><dd>{rate(frame?.result.maxDepthM ?? 0)} m</dd></div>
       </dl>
       <div className={styles.legend} aria-label="Modeled depth bands">{WATER_COLORS.map((rgb, i) => <span key={i} style={{ '--depth-color': `rgb(${rgb.join(',')})` } as CSSProperties}>{['<1 m', '1–2 m', '≥2 m'][i]}</span>)}</div>
-      <details><summary>How this simulation works</summary><p className={styles.note}>Extra upstream rain is a hypothetical input at the head of this reach. Local rain and upstream inputs from connected reaches contribute downstream after a modeled lag. The dashed line is an assumed overflow threshold, not a measured bank height. Inundation metrics cover all mapped reaches. The terrain screen uses 990 m cells, not street-level hydraulics. Disconnected channels stay disconnected. Not a forecast.</p></details>
+      {(!home || more) && <details><summary>How this simulation works</summary><p className={styles.note}>Extra upstream rain is a hypothetical input at the head of this reach. Local rain and upstream inputs from connected reaches contribute downstream after a modeled lag. The dashed line is an assumed overflow threshold, not a measured bank height. Inundation metrics cover all mapped reaches. The terrain screen uses 990 m cells, not street-level hydraulics. Disconnected channels stay disconnected. Not a forecast.</p></details>}
     </> : null}
   </section>;
 }
