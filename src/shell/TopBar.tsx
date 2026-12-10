@@ -44,7 +44,7 @@ export function TopBar({ dataset, corridorMode, simulationHome }: TopBarProps) {
       <div className={styles.brand}>
         <FloodMark />
         <div className={styles.brandText}>
-          <h1 className={styles.brandName}>Baanh</h1>
+          <h1 className={styles.brandName}>Flood Analyser</h1>
           <span className={styles.brandSub}>Assam Flood Dynamics</span>
         </div>
       </div>

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Baanh — an Assam flood-dynamics scenario explorer. Not a forecast.",
+  "description": "Flood Analyser — an Assam flood-dynamics scenario explorer. Not a forecast.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build",

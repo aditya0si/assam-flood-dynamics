@@ -23,7 +23,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (this.state.hasError) {
       return (
         <main style={{ padding: '2rem', color: '#e7f0f4', background: '#071014', minHeight: '100dvh' }}>
-          <h1 style={{ margin: 0, fontSize: '1.2rem' }}>Baanh could not render</h1>
+          <h1 style={{ margin: 0, fontSize: '1.2rem' }}>Flood Analyser could not render</h1>
           <p style={{ color: '#8aa2ad', maxWidth: '54ch' }}>
             The application hit an unexpected rendering error. This is not a forecast or a warning
             service; reload the page to retry the committed dataset.
